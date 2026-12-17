@@ -1263,14 +1263,7 @@
       totalWithdrawn: 0
     };
 
-    // Sample demo leaderboard fallback when offline / Firestore empty
-    const DEMO_RANK = [
-      { uid: "demo1", fourDigitId: "1001", name: "King_Min", paidBalance: 85000, wins: 42, matches: 55 },
-      { uid: "demo2", fourDigitId: "2048", name: "Aung_Pro", paidBalance: 62000, wins: 38, matches: 49 },
-      { uid: "demo3", fourDigitId: "3399", name: "SuMyat_99", paidBalance: 48000, wins: 51, matches: 68 },
-      { uid: "demo4", fourDigitId: "7777", name: "ShadowX", paidBalance: 31500, wins: 29, matches: 41 },
-      { uid: "demo5", fourDigitId: "4512", name: "KoThant", paidBalance: 22000, wins: 21, matches: 30 }
-    ];
+    // Only real Firestore players are shown in Top Rank (no fake/demo users).
 
     function applyLang(nextLang) {
       lang = nextLang;
@@ -1640,14 +1633,23 @@
       const players = [];
       try {
         const snap = await getDocs(query(collection(db, "users"), limit(50)));
-        snap.forEach((d) => players.push({ uid: d.id, ...d.data() }));
+        snap.forEach((d) => {
+          const data = d.data();
+          if (d.id !== "guest" && data && data.fourDigitId) {
+            players.push({ uid: d.id, ...data });
+          }
+        });
       } catch (_) {}
-      cachedRankPlayers = players.length >= 2 ? players : [...DEMO_RANK, { ...prof }];
+      cachedRankPlayers = players;
       renderRankList();
     }
 
     function renderRankList() {
       const el = document.getElementById("rankList");
+      if (!cachedRankPlayers.length) {
+        el.innerHTML = `<div class="sub" style="text-align:center;padding:24px;">${lang === "my" ? "ကစားသမား စာရင်း မရှိသေးပါ။" : "No real players ranked yet."}</div>`;
+        return;
+      }
       const sorted = [...cachedRankPlayers].sort((a, b) =>
         rankSort === "coin"
           ? Number(b.paidBalance || 0) - Number(a.paidBalance || 0)
