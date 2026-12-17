@@ -7,7 +7,7 @@
   <!-- Embedded SVG Favicon so the APK/App icon works even without an external logo.png -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23fcd34d'/%3E%3Cstop offset='50%25' stop-color='%23f59e0b'/%3E%3Cstop offset='100%25' stop-color='%2310b981'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='128' height='128' rx='28' fill='%2307080d'/%3E%3Crect x='6' y='6' width='116' height='116' rx='24' fill='none' stroke='url(%23g)' stroke-width='8'/%3E%3Cpath d='M64 24C42 46 34 68 44 86c10 18 30 22 40 4 10-18 2-44-20-66z' fill='url(%23g)'/%3E%3Ccircle cx='64' cy='68' r='10' fill='%2307080d'/%3E%3C/svg%3E" />
   <link rel="apple-touch-icon" href="logo.png" />
-  <meta name="theme-color" content="#07080d" /><link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#07080d" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -699,6 +699,12 @@
           </div>
           <div class="meter-track">
             <div class="meter-bar" id="timerFill"></div>
+          </div>
+
+                    <div id="realPlayerWaitBox" class="hidden" style="margin-top:12px;padding:14px;border-radius:14px;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.4);text-align:center;">
+            <div style="font-weight:900;color:var(--sky);font-size:1rem;" id="realPlayerWaitTitle">⏳ Waiting for a real player...</div>
+            <p class="sub" id="realPlayerWaitSub" style="margin-top:4px;">Online Mode only starts when another real player joins. No bots will be added.</p>
+            <button class="btn-sm" id="btnCancelWait" type="button" style="margin-top:10px;">Cancel Search</button>
           </div>
 
           <div id="hiderBox" class="hidden">
@@ -1842,18 +1848,44 @@
     };
 
     // =========================================================================
-    // GAME LOOP
+    // GAME LOOP (REAL PLAYER FOR ONLINE/PAID MODE · BOT ONLY FOR FREE MODE)
     // =========================================================================
     const clrTimer = () => { if (timer) { clearInterval(timer); timer = null; } };
+    let unsubMatch = null;
+    let queueDocRef = null;
+    let waitingRealPlayer = false;
 
-    function startGame(mode, room, oppName = "RIVAL") {
+    function cleanupMatchListeners() {
+      if (unsubMatch) { try { unsubMatch(); } catch (_) {} unsubMatch = null; }
+      if (queueDocRef) {
+        import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js").then(({ deleteDoc }) => {
+          deleteDoc(queueDocRef).catch(() => {});
+        });
+        queueDocRef = null;
+      }
+      waitingRealPlayer = false;
+      document.getElementById("realPlayerWaitBox")?.classList.add("hidden");
+    }
+
+    function beginMatchSession(mode, room, oppName, isBotOpp = false) {
       const tot = selectedRounds;
       const stake = Number(document.getElementById("stakeInp").value || 100);
-      if (stake < 10) return toast("Min stake 10 Coin");
-      if (mode === "FREE" && (prof.freeBalance || 0) < stake) return toast("Low Free Coin");
-      if (mode !== "FREE" && (prof.paidBalance || 0) < stake) return toast("Low Gold Coin");
+      waitingRealPlayer = false;
+      document.getElementById("realPlayerWaitBox")?.classList.add("hidden");
 
-      match = { mode, room, tot, round: 1, stake, my: 0, opp: 0, phase: "HIDER", sec: null, oppName };
+      match = {
+        mode,
+        room,
+        tot,
+        round: 1,
+        stake,
+        my: 0,
+        opp: 0,
+        phase: "HIDER",
+        sec: null,
+        oppName,
+        isBotOpp
+      };
       document.getElementById("setupView").classList.add("hidden");
       document.getElementById("sumView").classList.add("hidden");
       document.getElementById("arenaView").classList.remove("hidden");
@@ -1861,10 +1893,113 @@
       document.getElementById("oppArenaName").textContent = oppName;
       document.getElementById("totRounds").textContent = tot;
       document.getElementById("curStake").textContent = stake.toLocaleString();
-      document.getElementById("curMode").textContent = mode;
+      document.getElementById("curMode").textContent = isBotOpp ? "BOT" : mode;
       document.getElementById("roomTag").textContent = room;
       nextTurn();
     }
+
+    async function startGame(mode, room, oppName = "RIVAL") {
+      const stake = Number(document.getElementById("stakeInp").value || 100);
+      if (stake < 10) return toast("Min stake 10 Coin");
+      if (mode === "FREE") {
+        if ((prof.freeBalance || 0) < stake) return toast("Low Free Coin");
+        cleanupMatchListeners();
+        beginMatchSession("FREE", room, oppName, true);
+        return;
+      }
+
+      // Gold Coin Online / Room / Challenge -> Real player only (never spawn AI bot)
+      if ((prof.paidBalance || 0) < stake) return toast("Low Gold Coin");
+      cleanupMatchListeners();
+      waitingRealPlayer = true;
+
+      document.getElementById("setupView").classList.add("hidden");
+      document.getElementById("sumView").classList.add("hidden");
+      document.getElementById("arenaView").classList.remove("hidden");
+      document.getElementById("hiderBox").classList.add("hidden");
+      document.getElementById("guesserBox").classList.add("hidden");
+      document.getElementById("myArenaName").textContent = prof.name || "YOU";
+      document.getElementById("oppArenaName").textContent = "WAITING...";
+      document.getElementById("totRounds").textContent = selectedRounds;
+      document.getElementById("curStake").textContent = stake.toLocaleString();
+      document.getElementById("curMode").textContent = "REAL ONLINE";
+      document.getElementById("roomTag").textContent = room;
+      document.getElementById("roleTxt").textContent = lang === "my"
+        ? "တကယ့်ကစားသမားကို စောင့်နေပါသည်..."
+        : "SEARCHING FOR REAL PLAYER...";
+      document.getElementById("waitTxt").textContent = lang === "my"
+        ? "Online Mode တွင် Bot မထည့်ပါ။ တကယ့်လူ ရှိမှ ပွဲစတင်ပါမည်။"
+        : "Online Mode is real-player only. Match starts once a real opponent joins.";
+      document.getElementById("realPlayerWaitBox").classList.remove("hidden");
+      document.getElementById("realPlayerWaitTitle").textContent = lang === "my"
+        ? `⏳ တကယ့်ကစားသမားကို စောင့်နေဆဲ (${room})`
+        : `⏳ Waiting for a real player (${room})...`;
+      document.getElementById("realPlayerWaitSub").textContent = lang === "my"
+        ? "ပြိုင်ဘက် ဝင်လာမှ ပွဲစမည် (Bot မပါဝင်ပါ)။"
+        : "No bots in Online Mode. Waiting for a real opponent to connect.";
+
+      if (user) {
+        try {
+          const qCol = collection(db, "matchmakingQueue");
+          const qSnap = await getDocs(query(qCol, where("status", "==", "waiting"), where("stake", "==", stake), limit(10)));
+          let matchedDoc = null;
+          qSnap.forEach((d) => {
+            const data = d.data();
+            if (!matchedDoc && data.uid !== user.uid && (!room.startsWith("CH-") || data.room === room)) {
+              matchedDoc = { id: d.id, ...data };
+            }
+          });
+
+          if (matchedDoc) {
+            const activeRoom = matchedDoc.room || room;
+            await updateDoc(doc(db, "matchmakingQueue", matchedDoc.id), {
+              status: "matched",
+              opponentUid: user.uid,
+              opponentName: prof.name || "Player",
+              opponentId: prof.fourDigitId,
+              room: activeRoom
+            });
+            beginMatchSession("PAID", activeRoom, matchedDoc.name || oppName, false);
+            return;
+          }
+
+          const created = await addDoc(qCol, {
+            uid: user.uid,
+            fourDigitId: prof.fourDigitId,
+            name: prof.name || "Player",
+            stake,
+            rounds: selectedRounds,
+            room,
+            status: "waiting",
+            createdAt: serverTimestamp()
+          });
+          queueDocRef = created;
+
+          unsubMatch = onSnapshot(created, (snap) => {
+            const data = snap.data();
+            if (data && data.status === "matched" && waitingRealPlayer) {
+              const rivalName = data.opponentName || oppName;
+              const activeRoom = data.room || room;
+              if (unsubMatch) { try { unsubMatch(); } catch (_) {} unsubMatch = null; }
+              queueDocRef = null;
+              beginMatchSession("PAID", activeRoom, rivalName, false);
+            }
+          });
+        } catch (_) {
+          // Keep waiting cleanly without falling back to a bot
+        }
+      }
+    }
+
+    document.getElementById("btnCancelWait")?.addEventListener("click", () => {
+      sfx.click();
+      clrTimer();
+      cleanupMatchListeners();
+      endVoiceCall();
+      match = null;
+      document.getElementById("arenaView").classList.add("hidden");
+      document.getElementById("setupView").classList.remove("hidden");
+    });
 
     function nextTurn() {
       clrTimer();
@@ -1972,6 +2107,7 @@
       setTimeout(async () => {
         if (match.round >= match.tot) {
           clrTimer();
+          cleanupMatchListeners();
           endVoiceCall();
           const wonMatch = match.my > match.opp;
           prof.matches = Number(prof.matches || 0) + 1;
@@ -1994,22 +2130,23 @@
     }
 
     document.getElementById("btnLeave").onclick = () => {
-      clrTimer(); endVoiceCall(); match = null;
+      clrTimer(); cleanupMatchListeners(); endVoiceCall(); match = null;
       document.getElementById("arenaView").classList.add("hidden");
       document.getElementById("setupView").classList.remove("hidden");
     };
 
     document.getElementById("btnBack").onclick = () => {
+      cleanupMatchListeners();
       document.getElementById("sumView").classList.add("hidden");
       document.getElementById("setupView").classList.remove("hidden");
     };
 
     document.getElementById("btnBot").onclick = () => { sfx.click(); startGame("FREE", "BOT-FREE", "AI BOT"); };
-    document.getElementById("btnOnline").onclick = () => { sfx.click(); startGame("PAID", "ONLINE-" + Math.floor(1000 + Math.random() * 9000), "ONLINE RIVAL"); };
+    document.getElementById("btnOnline").onclick = () => { sfx.click(); startGame("PAID", "ONLINE-" + Math.floor(1000 + Math.random() * 9000), "REAL PLAYER"); };
     document.getElementById("btnRoom").onclick = () => {
       sfx.click();
       const r = document.getElementById("roomInp").value.trim().toUpperCase();
-      startGame("PAID", r || ("SEED" + Math.floor(1000 + Math.random() * 9000)), r || "ROOM RIVAL");
+      startGame("PAID", r || ("SEED" + Math.floor(1000 + Math.random() * 9000)), r || "REAL PLAYER");
     };
 
     render();
