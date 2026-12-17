@@ -1,37 +1,23 @@
 {
-  "background_color": "#111827",
-  "dir": "ltr",
-  "display": "standalone",
   "name": "Secret Seed",
-  "orientation": "portrait",
-  "scope": "/secret-seed/",
   "short_name": "Secret Seed",
+  "description": "Fast 1v1 match and coin arena web app.",
   "start_url": "/secret-seed/",
+  "scope": "/secret-seed/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#111827",
   "theme_color": "#0b0f17",
   "icons": [
     {
-      "src": "data:image/svg+xml,&amp;lt;svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'&amp;gt;&amp;lt;defs&amp;gt;&amp;lt;linearGradient id='g' x1='0' y1='0' x2='1' y2='1'&amp;gt;&amp;lt;stop offset='0%25' stop-color='%23fcd34d'/&amp;gt;&amp;lt;stop offset='50%25' stop-color='%23f59e0b'/&amp;gt;&amp;lt;stop offset='100%25' stop-color='%2310b981'/&amp;gt;&amp;lt;/linearGradient&amp;gt;&amp;lt;/defs&amp;gt;&amp;lt;rect width='128' height='128' rx='28' fill='%2307080d'/&amp;gt;&amp;lt;rect x='6' y='6' width='116' height='116' rx='24' fill='none' stroke='url(%23g)' stroke-width='8'/&amp;gt;&amp;lt;path d='M64 24C42 46 34 68 44 86c10 18 30 22 40 4 10-18 2-44-20-66z' fill='url(%23g)'/&amp;gt;&amp;lt;circle cx='64' cy='68' r='10' fill='%2307080d'/&amp;gt;&amp;lt;/svg&amp;gt;",
-      "type": "image/svg+xml",
-      "isSquare": false,
-      "isPng": false,
-      "isWebp": false,
-      "isJpg": false,
-      "width": 0,
-      "is512x512": false,
-      "is256x256": false,
-      "is192x192": false
+      "src": "launchericon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
     },
     {
-      "src": "https://ggoog18567-cell.github.io/secret-seed/logo.png",
-      "isSquare": false,
-      "isPng": true,
-      "isWebp": false,
-      "isJpg": false,
-      "width": 0,
-      "is512x512": false,
-      "is256x256": false,
-      "is192x192": false
+      "src": "launchericon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
     }
-  ],
-  "description": "Fast 1v1 match and coin arena web app."
+  ]
 }
