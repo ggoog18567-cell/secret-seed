@@ -635,13 +635,11 @@
           <div class="mode-card">
             <div>
               <div style="font-size:1.05rem;font-weight:900;color:var(--gold-bright);" data-i18n="paidModeTitle">Gold Coin Online & Private Room</div>
-              <p class="sub" style="margin-top:6px;" data-i18n="paidModeDesc">Wager Gold Coins in quick matchmaking or private rooms. Supports live voice call.</p>
-              <label data-i18n="roomInputLabel">Room Code or 4-Digit ID</label>
-              <input type="text" id="roomInp" placeholder="SEED4821 / 0421" maxlength="12" />
+              <p class="sub" style="margin-top:6px;" data-i18n="paidModeDesc">Wager Gold Coins with real players. Create a 4-digit Room or Join an existing Room.</p>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button class="btn-gold" style="flex:1;" id="btnOnline" type="button" data-i18n="onlineMatchBtn">Quick Match</button>
-              <button class="btn-emerald" style="flex:1;" id="btnRoom" type="button" data-i18n="roomBtn">Create / Join</button>
+              <button class="btn-emerald" style="flex:1;" id="btnRoom" type="button" data-i18n="roomBtn">Create / Join Room</button>
             </div>
           </div>
         </div>
@@ -1029,6 +1027,35 @@
       <button class="btn-gold" id="btnConfirmTopupModal" type="button" style="width:100%;margin-top:14px;">
         Telegram (@Suzuka_17) သို့ ငွေဖြည့်ရန် ပို့မည်
       </button>
+    </div>
+  </div>
+
+  <!-- MODAL: MLBB-Style Create / Join Room -->
+  <div id="roomModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-hd">
+        <div class="panel-hd" style="margin:0;" id="roomModalTitle">🎮 Custom Room (1v1)</div>
+        <button class="btn-sm" id="btnCloseRoomModal" type="button">✕</button>
+      </div>
+      <p class="sub" id="roomModalSub">Choose to create a new 4-digit room or join a friend's room by entering their 4-digit ID.</p>
+
+      <div class="grid-2" style="margin-top:12px;">
+        <button class="btn-gold" id="btnCreateRoomMode" type="button" style="padding:14px;">
+          ➕ Create Room
+        </button>
+        <button class="btn-sky" id="btnJoinRoomMode" type="button" style="padding:14px;">
+          🔑 Join Room
+        </button>
+      </div>
+
+      <!-- Join Room Input Panel -->
+      <div id="joinRoomBox" class="hidden" style="margin-top:14px;">
+        <label id="joinRoomLabel">Enter 4-Digit Room ID</label>
+        <input type="text" id="joinRoomInp" inputmode="numeric" maxlength="4" placeholder="0421" style="text-align:center;font-size:1.3rem;letter-spacing:6px;font-weight:900;" />
+        <button class="btn-emerald" id="btnConfirmJoinRoom" type="button" style="width:100%;margin-top:12px;">
+          🚀 Join Room
+        </button>
+      </div>
     </div>
   </div>
 
@@ -1676,9 +1703,8 @@
       sfx.click();
       document.getElementById("playerModal").classList.add("hidden");
       switchTab("lobby");
-      const roomCode = `CH-${selectedChallengeTarget.fourDigitId}`;
-      document.getElementById("roomInp").value = roomCode;
-      startGame("PAID", roomCode, selectedChallengeTarget.name || `ID-${selectedChallengeTarget.fourDigitId}`);
+      const roomCode = String(selectedChallengeTarget.fourDigitId || Math.floor(1000 + Math.random() * 9000)).padStart(4, "0");
+      startGame("PAID", roomCode, selectedChallengeTarget.name || `ID-${roomCode}`);
     };
 
     // Admin Vault & X-Ray Mode
@@ -2143,10 +2169,53 @@
 
     document.getElementById("btnBot").onclick = () => { sfx.click(); startGame("FREE", "BOT-FREE", "AI BOT"); };
     document.getElementById("btnOnline").onclick = () => { sfx.click(); startGame("PAID", "ONLINE-" + Math.floor(1000 + Math.random() * 9000), "REAL PLAYER"); };
+    // MLBB-Style Room Modal Handlers
+    const roomModal = document.getElementById("roomModal");
+    const joinRoomBox = document.getElementById("joinRoomBox");
+    const joinRoomInp = document.getElementById("joinRoomInp");
+
     document.getElementById("btnRoom").onclick = () => {
       sfx.click();
-      const r = document.getElementById("roomInp").value.trim().toUpperCase();
-      startGame("PAID", r || ("SEED" + Math.floor(1000 + Math.random() * 9000)), r || "REAL PLAYER");
+      joinRoomBox.classList.add("hidden");
+      joinRoomInp.value = "";
+      document.getElementById("roomModalTitle").textContent = "🎮 Custom Room (1v1)";
+      document.getElementById("roomModalSub").textContent = lang === "my"
+        ? "Room အသစ် (ဂဏန်း ၄ လုံး) ထောင်မလား၊ ရှိပြီးသား Room ကို နံပါတ် ၄ လုံး ရိုက်ထည့်ပြီး ဝင် (Join) မလား ရွေးချယ်ပါ။"
+        : "Choose to create a new 4-digit room or join an existing room using its 4-digit ID.";
+      document.getElementById("btnCreateRoomMode").textContent = lang === "my" ? "➕ Room အသစ်ထောင်မည်" : "➕ Create Room";
+      document.getElementById("btnJoinRoomMode").textContent = lang === "my" ? "🔑 Room ဝင်မည် (Join)" : "🔑 Join Room";
+      document.getElementById("joinRoomLabel").textContent = lang === "my" ? "တစ်ဖက်က ပေးထားတဲ့ Room နံပါတ် ၄ လုံး ရိုက်ထည့်ပါ" : "Enter 4-Digit Room ID";
+      document.getElementById("btnConfirmJoinRoom").textContent = lang === "my" ? "🚀 Join လုပ်မည်" : "🚀 Join Room";
+      roomModal.classList.remove("hidden");
+    };
+
+    document.getElementById("btnCloseRoomModal").onclick = () => {
+      sfx.click();
+      roomModal.classList.add("hidden");
+    };
+
+    document.getElementById("btnCreateRoomMode").onclick = () => {
+      sfx.click();
+      const newRoomId = String(Math.floor(1000 + Math.random() * 9000));
+      roomModal.classList.add("hidden");
+      toast(lang === "my" ? `Room ID: ${newRoomId} ဖန်တီးပြီးပါပြီ` : `Room ID: ${newRoomId} created`);
+      startGame("PAID", newRoomId, "REAL PLAYER");
+    };
+
+    document.getElementById("btnJoinRoomMode").onclick = () => {
+      sfx.click();
+      joinRoomBox.classList.remove("hidden");
+      joinRoomInp.focus();
+    };
+
+    document.getElementById("btnConfirmJoinRoom").onclick = () => {
+      sfx.click();
+      const code = joinRoomInp.value.replace(/\D/g, "").slice(0, 4);
+      if (code.length !== 4) {
+        return toast(lang === "my" ? "Room နံပါတ် ၄ လုံး အတိအကျ ရိုက်ထည့်ပါ" : "Please enter a 4-digit Room ID");
+      }
+      roomModal.classList.add("hidden");
+      startGame("PAID", code, `ROOM-${code}`);
     };
 
     render();
